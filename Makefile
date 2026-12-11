@@ -14,8 +14,3 @@ sort.o: sort.c sort.h
 
 io.o: io.c io.h stack.h sort.h
 	gcc -Wall -c io.c
-
-clean:
-	del /Q *.o *.exe
-
-.PHONY: all clean
