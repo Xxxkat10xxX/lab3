@@ -9,8 +9,8 @@ main.o: main.c stack.h sort.h io.h
 stack.o: stack.c stack.h
 	gcc -Wall -c stack.c
 
-sort.o: sort.c sort.h
+sort.o: sort.c sort.h stack.h
 	gcc -Wall -c sort.c
 
-io.o: io.c io.h stack.h sort.h
+io.o: io.c io.h stack.h
 	gcc -Wall -c io.c

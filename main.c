@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <limits.h>
+#include <io.h>
 #include "stack.h"
 #include "sort.h"
 #include "io.h"
@@ -9,28 +10,32 @@ void show_file(char *filename)
 {
     Elem *orig = NULL;
     Elem *sorted = NULL;
-    int r = load_rows(filename, &orig, &sorted);
+    FILE *f = fopen(filename, "r");
 
-    if (r == 0) {
-        printf("Ошибка: не удалось открыть файл.\n");
-    } else if (r < 0) {
-        printf("Ошибка: в файле нужны две строки целых чисел.\n");
-    } else {
-        printf("Предыдущий введённый ряд: ");
-        stack_print(stdout, &orig, 0);
-        printf("Отсортированный ряд: ");
-        stack_print(stdout, &sorted, 0);
+    if (f == NULL) {
+        printf("Ошибка: не удалось открыть файл\n");
+        return;
     }
+    if (read_numbers(f, &orig) == READ_OK && read_numbers(f, &sorted) == READ_OK) {
+        printf("Предыдущий введённый ряд: ");
+        stack_print(stdout, &orig);
+        printf("\nОтсортированный ряд: ");
+        stack_print(stdout, &sorted);
+        printf("\n");
+    } else {
+        printf("Ошибка: в файле нужны две строки целых чисел\n");
+    }
+    fclose(f);
     stack_clear(&orig);
     stack_clear(&sorted);
 }
 
 int eof_skip(void)
 {
-    if (feof(stdin) && !stdin_is_console())
+    if (feof(stdin) && !_isatty(_fileno(stdin)))
         return 0;
     clearerr(stdin);
-    printf("\nВведён EOF, пропускаю.\n");
+    printf("\nВведён EOF, пропускаю\n");
     return 1;
 }
 
@@ -55,75 +60,51 @@ int ask_int(char *prompt, int lo, int hi, int *val)
         }
         if (ok)
             return 1;
-        printf("Ошибка: введите одно целое число от %d до %d.\n", lo, hi);
-    }
-}
-
-int stack_menu(Elem **st)
-{
-    int choice, pos, val;
-
-    while (1) {
-        printf("\n1 - вывести стек\n2 - вставить элемент\n3 - удалить элемент\n"
-               "4 - изменить элемент\n5 - отсортировать\n"
-               "(номер элемента считается от дна: 1 - первый введённый)\n");
-        if (!ask_int("Выбор: ", 1, 5, &choice))
-            return 0;
-        if (choice == 5)
-            return 1;
-        if (choice == 1) {
-            stack_print(stdout, st, 1);
-            continue;
-        }
-        if (!ask_int("Номер: ", 1, INT_MAX, &pos))
-            return 0;
-        if (choice != 3 && !ask_int("Значение: ", INT_MIN, INT_MAX, &val))
-            return 0;
-        if ((choice == 2 && stack_insert(st, pos, val))
-            || (choice == 3 && stack_delete(st, pos))
-            || (choice == 4 && stack_edit(st, pos, val)))
-            printf("Готово.\n");
-        else
-            printf("Ошибка: нет элемента с номером %d.\n", pos);
+        printf("Ошибка: введите одно целое число от %d до %d\n", lo, hi);
     }
 }
 
 int run_once(void)
 {
     Elem *st = NULL;
-    int r;
+    int method, r;
 
-    do {
+    while (1) {
         printf("\nВведите целые числа через пробел: ");
         r = read_numbers(stdin, &st);
-    } while (r == READ_EOF && eof_skip());
+        if (r != READ_EOF || !eof_skip())
+            break;
+    }
 
     if (r == READ_EOF)
         return 0;
     if (r == READ_EMPTY)
-        printf("Ошибка: пустая строка.\n");
+        printf("Ошибка: пустая строка\n");
     if (r == READ_ERROR)
-        printf("Ошибка: допускаются только целые числа через пробел.\n");
+        printf("Ошибка: допускаются только целые числа через пробел\n");
     if (r == READ_OVERFLOW)
-        printf("Ошибка: число вне диапазона от %d до %d.\n", INT_MIN, INT_MAX);
+        printf("Ошибка: число вне диапазона от %d до %d\n", INT_MIN, INT_MAX);
     if (r == READ_NOMEM)
-        printf("Ошибка: недостаточно памяти.\n");
+        printf("Ошибка: недостаточно памяти\n");
     if (r != READ_OK)
         return 1;
 
-    printf("Стек составлен, вершина стека: %d\n", st->inf);
-    if (!stack_menu(&st)) {
+    printf("Стек составлен, вершина стека: %d\n", st->val);
+    if (!ask_int("Метод сортировки (1 - прямое включение, 2 - слияние): ", 1, 2, &method)) {
         stack_clear(&st);
         return 0;
     }
     printf("Исходный ряд: ");
-    stack_print(stdout, &st, 0);
+    stack_print(stdout, &st);
     save_stack("data.txt", &st, "w");
-    insertion_sort(&st);
-    printf("Отсортированный ряд: ");
-    stack_print(stdout, &st, 0);
+    if (method == 2)
+        merge_sort(&st, 1);
+    else
+        insertion_sort(&st);
+    printf("\nОтсортированный ряд: ");
+    stack_print(stdout, &st);
     save_stack("data.txt", &st, "a");
-    printf("Ряды записаны в файл data.txt\n");
+    printf("\nРяды записаны в файл data.txt\n");
     stack_clear(&st);
     return 1;
 }
