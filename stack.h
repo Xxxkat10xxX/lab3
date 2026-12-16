@@ -1,13 +1,10 @@
-#include <stdio.h>
-
-typedef struct Elem {
+struct Elem {
     int val;
     struct Elem *link;
-} Elem;
+};
 
-int stack_push(Elem **Top, int val);
-int stack_pop(Elem **Top);
-void stack_push_elem(Elem **Top, Elem *p);
-Elem *stack_pop_elem(Elem **Top);
-void stack_clear(Elem **Top);
-void stack_print(FILE *out, Elem **Top);
+typedef struct Elem Elem;
+
+Elem *stack_push(Elem *Top, int val);
+Elem *stack_pop(Elem *Top, int *val);
+char *stack_print(Elem *Top);

@@ -1,74 +1,107 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
+#include <limits.h>
 #include <windows.h>
 #include "stack.h"
 #include "io.h"
 
-#define NUM_LEN 32
+// буфер под текст одного числа, с запасом для слишком длинных
+#define BUF_LEN 32
 
-int read_numbers(FILE *in, Elem **Top)
+Elem *read_numbers(FILE *in, int *r)
 {
-    char *s = (char *)malloc(NUM_LEN);
+    char *s = (char *)malloc(BUF_LEN * sizeof(char));
     char *end;
     char c;
-    int len;
-    int r = READ_OK;
+    int len, x;
     long v;
+    Elem *Top = NULL;
+    Elem *p;
 
-    if (s == NULL)
-        return READ_NOMEM;
+    *r = READ_OK;
+    if (s == NULL) {
+        *r = READ_NOMEM;
+        return NULL;
+    }
+    // не прочитали ни одного символа-> конец ввода
     if (fscanf(in, "%c", &c) != 1) {
         free(s);
-        return READ_EOF;
+        *r = READ_EOF;
+        return NULL;
     }
-    while (r == READ_OK && c != '\n' && c != 0x1A) {
-        if (c == ' ') {
+    while (*r == READ_OK && c != '\n' && c != 0x1A) {
+        // пробелы и табуляции между числами пропускаем
+        if (c == ' ' || c == '\t') {
             if (fscanf(in, "%c", &c) != 1)
                 c = '\n';
             continue;
         }
+        // собираем символы одного числа до пробела, табуляции или конца строки
         len = 0;
-        while (c != ' ' && c != '\n' && c != 0x1A) {
-            if (len < NUM_LEN - 1)
+        while (c != ' ' && c != '\t' && c != '\n' && c != 0x1A) {
+            if (len < BUF_LEN - 1)
                 *(s + len++) = c;
             if (fscanf(in, "%c", &c) != 1)
                 c = '\n';
         }
         *(s + len) = '\0';
+        // о переполнении strtol сообщает через errno
         errno = 0;
         v = strtol(s, &end, 10);
-        if (*end != '\0')
-            r = READ_ERROR;
-        else if (errno == ERANGE)
-            r = READ_OVERFLOW;
-        else if (!stack_push(Top, v))
-            r = READ_NOMEM;
+        // strtol остановился раньше конца: в числе посторонние символы
+        if (*end != '\0') {
+            *r = READ_ERROR;
+        } else if (errno == ERANGE || v < INT_MIN || v > INT_MAX) { // число не влезло в int
+            *r = READ_OVERFLOW;
+        } else {
+            p = stack_push(Top, v);
+            if (p == NULL)
+                *r = READ_NOMEM;
+            else
+                Top = p;
+        }
     }
     free(s);
-    if (c == 0x1A)
-        r = READ_EOF;
-    else if (r == READ_OK)
-        return *Top == NULL ? READ_EMPTY : READ_OK;
+    // ctrl+z посреди строки тоже считаем eof
+    if (c == 0x1A) {
+        *r = READ_EOF;
+    } else if (*r == READ_OK) {
+        if (Top == NULL)
+            *r = READ_EMPTY;
+        return Top;
+    }
+    // после ошибки дочитываем остаток строки
     while (c != '\n' && c != 0x1A && fscanf(in, "%c", &c) == 1)
         ;
-    stack_clear(Top);
-    return r;
+    // при ошибке освобождаем то, что успели прочитать
+    while (Top != NULL)
+        Top = stack_pop(Top, &x);
+    return NULL;
 }
 
-void save_stack(char *filename, Elem **Top, char *mode)
+char *read_error(int r)
 {
-    FILE *f = fopen(filename, mode);
+    if (r == READ_EMPTY)
+        return "пустая строка";
+    if (r == READ_ERROR)
+        return "допускаются только целые числа через пробел";
+    if (r == READ_OVERFLOW)
+        return "число вне диапазона от -2147483648 до 2147483647";
+    return "недостаточно памяти";
+}
 
-    if (f != NULL) {
-        stack_print(f, Top);
-        fprintf(f, "\n");
-        fclose(f);
-    }
+int save_rows(char *filename, char *a, char *b)
+{
+    FILE *f = fopen(filename, "w");
+
+    if (f == NULL)
+        return 0;
+    fprintf(f, "%s\n%s\n", a, b);
+    fclose(f);
+    return 1;
 }
 
 void setup_console(void) {
-#ifdef _WIN32
     SetConsoleOutputCP(CP_UTF8);
-#endif
 }

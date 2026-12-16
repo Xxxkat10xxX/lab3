@@ -1,54 +1,53 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "stack.h"
 
-int stack_push(Elem **Top, int val)
+// длина "-2147483648 ": самое длинное число int с пробелом
+#define NUM_LEN 12
+
+Elem *stack_push(Elem *Top, int val)
 {
     Elem *p = (Elem *)malloc(sizeof(Elem));
-    if (p == NULL)
-        return 0;
-    p->val = val;
-    p->link = *Top;
-    *Top = p;
-    return 1;
-}
 
-int stack_pop(Elem **Top)
-{
-    Elem *p = *Top;
-    int val = p->val;
-    *Top = p->link;
-    free(p);
-    return val;
-}
-
-void stack_push_elem(Elem **Top, Elem *p)
-{
-    p->link = *Top;
-    *Top = p;
-}
-
-Elem *stack_pop_elem(Elem **Top)
-{
-    Elem *p = *Top;
-    *Top = p->link;
+    if (p != NULL) {
+        p->val = val;
+        p->link = Top;
+    }
     return p;
 }
 
-void stack_clear(Elem **Top)
+Elem *stack_pop(Elem *Top, int *val)
 {
-    while (*Top != NULL)
-        stack_pop(Top);
+    Elem *p = Top->link;
+
+    *val = Top->val;
+    free(Top);
+    return p;
 }
 
-void stack_print(FILE *out, Elem **Top)
+char *stack_print(Elem *Top)
 {
-    Elem *p;
+    char *s;
+    char *t;
 
-    if (*Top == NULL)
-        return;
-    p = stack_pop_elem(Top);
-    stack_print(out, Top);
-    fprintf(out, "%d ", p->val);
-    stack_push_elem(Top, p);
+    // конец рекурсии: пустая строка
+    if (Top == NULL) {
+        s = (char *)malloc(sizeof(char));
+        if (s != NULL)
+            *s = '\0';
+        return s;
+    }
+    // сначала строка нижних элементов, чтобы ряд шёл в порядке ввода
+    s = stack_print(Top->link);
+    if (s == NULL)
+        return NULL;
+    // место под ещё одно число
+    t = (char *)realloc(s, (strlen(s) + NUM_LEN + 1) * sizeof(char));
+    if (t == NULL) {
+        free(s);
+        return NULL;
+    }
+    sprintf(t + strlen(t), "%d ", Top->val);
+    return t;
 }
