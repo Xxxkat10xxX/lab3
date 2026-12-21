@@ -1,2 +1,2 @@
-Elem *insertion_sort(Elem *Top);
-Elem *merge_sort(Elem *Top);
+void insertion_sort(Stack *s);
+void merge_sort(Stack *s);

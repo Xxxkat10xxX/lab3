@@ -3,51 +3,66 @@
 #include <string.h>
 #include "stack.h"
 
-// длина "-2147483648 ": самое длинное число int с пробелом
-#define NUM_LEN 12
-
-Elem *stack_push(Elem *Top, int val)
+int stack_push(Stack *s, int val)
 {
-    Elem *p = (Elem *)malloc(sizeof(Elem));
+    Elem *p = (void *)malloc(sizeof(Elem));
 
-    if (p != NULL) {
-        p->val = val;
-        p->link = Top;
-    }
-    return p;
+    if (p == NULL)
+        return 0;
+    p->val = val;
+    // новый элемент ссылается на старую вершину
+    p->link = s->Top;
+    s->Top = p;
+    return 1;
 }
 
-Elem *stack_pop(Elem *Top, int *val)
+void stack_pop(Stack *s, int *val)
 {
-    Elem *p = Top->link;
+    Elem *p;
 
-    *val = Top->val;
-    free(Top);
-    return p;
+    *val = s->Top->val;
+    p = s->Top;
+    // вершина на следующий элемент
+    s->Top = p->link;
+    free(p);
 }
 
-char *stack_print(Elem *Top)
+// строка из элементов от вершины до дна, нижние идут первыми
+char *stack_print(Stack *s)
 {
-    char *s;
+    // остаток стека под вершиной, тот же список, только без верхнего элемента
+    Stack rest;
+    char *str;
     char *t;
+    int len, v;
 
-    // конец рекурсии: пустая строка
-    if (Top == NULL) {
-        s = (char *)malloc(sizeof(char));
-        if (s != NULL)
-            *s = '\0';
-        return s;
+    if (s->Top == NULL) {
+        str = (void *)malloc(sizeof(char));
+        if (str != NULL)
+            *str = '\0';
+        return str;
     }
     // сначала строка нижних элементов, чтобы ряд шёл в порядке ввода
-    s = stack_print(Top->link);
-    if (s == NULL)
+    rest.Top = s->Top->link;
+    str = stack_print(&rest);
+    if (str == NULL)
         return NULL;
-    // место под ещё одно число
-    t = (char *)realloc(s, (strlen(s) + NUM_LEN + 1) * sizeof(char));
+    // считаем цифры: делим на 10, пока не останется 0, у нуля одна цифра
+    len = 1;
+    v = s->Top->val / 10;
+    while (v != 0) {
+        len++;
+        v = v / 10;
+    }
+    t = (void *)realloc(str, (strlen(str) + len + 3) * sizeof(char));
     if (t == NULL) {
-        free(s);
+        free(str);
         return NULL;
     }
-    sprintf(t + strlen(t), "%d ", Top->val);
+    sprintf(t + strlen(t), "%d ", s->Top->val); 
     return t;
+}
+
+int cmp(Stack *s1, Stack *s2) {
+    while
 }

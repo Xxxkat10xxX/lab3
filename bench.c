@@ -8,132 +8,131 @@
 #include "io.h"
 #include "bench.h"
 
-Elem *stack_copy(Elem *src)
+// создаёт тестовый файл: rows строк по n случайных чисел от -10000 до 10000
+int make_test(char *name, int n, int rows)
 {
-    Elem *tmp = NULL;
-    Elem *dst = NULL;
-    Elem *p;
-    int x;
-    int ok = 1;
+    FILE *f = fopen(name, "w");
+    int j, k;
 
-    // первый проход даёт копию в обратном порядке
-    while (ok && src != NULL) {
-        p = stack_push(tmp, src->val);
-        if (p == NULL) {
-            ok = 0;
-        } else {
-            tmp = p;
-            src = src->link;
-        }
+    if (f == NULL)
+        return 0;
+    for (k = 0; k < rows; k++) {
+        for (j = 0; j < n; j++)
+            fprintf(f, "%d ", rand() % 20001 - 10000);
+        fprintf(f, "\n");
     }
-    // второй проход переворачивает её ещё раз
-    while (ok && tmp != NULL) {
-        tmp = stack_pop(tmp, &x);
-        p = stack_push(dst, x);
-        if (p == NULL)
-            ok = 0;
-        else
-            dst = p;
-    }
-    // не хватило памяти: освобождаем обе копии
-    if (!ok) {
-        while (tmp != NULL)
-            tmp = stack_pop(tmp, &x);
-        while (dst != NULL)
-            dst = stack_pop(dst, &x);
-    }
-    return dst;
+    fclose(f);
+    return 1;
 }
 
-double measure(int method, Elem *src)
+// открывает файл, читает все его строки в стеки и сортирует их одним замером
+// время одной сортировки в мс пишет в *ms, возвращает код BENCH_*
+int measure(int method, char *name, int rows, double *ms)
 {
-    Elem *work = stack_copy(src);
+    Stack *work;
+    FILE *f = fopen(name, "r");
     LARGE_INTEGER freq, t0, t1;
-    int x;
+    int k, x;
+    int r = READ_OK;
 
-    if (work == NULL)
-        return -1;
-    // частота счётчика: сколько тиков в секунду
-    QueryPerformanceFrequency(&freq);
-    // засекаем только сортировку, копирование сделано до замера
-    QueryPerformanceCounter(&t0);
-    if (method == 1)
-        work = insertion_sort(work);
-    else
-        work = merge_sort(work);
-    QueryPerformanceCounter(&t1);
-    while (work != NULL)
-        work = stack_pop(work, &x);
-    // тики в миллисекунды
-    return (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart;
+    if (f == NULL)
+        return BENCH_FILE;
+    work = (void *)malloc(rows * sizeof(Stack));
+    if (work == NULL) {
+        fclose(f);
+        return BENCH_NOMEM;
+    }
+    for (k = 0; k < rows; k++)
+        (work + k)->Top = NULL;
+    // каждый метод читает файл заново, поэтому копировать строки не нужно
+    for (k = 0; k < rows && r == READ_OK; k++)
+        r = read_numbers(f, work + k);
+    fclose(f);
+    if (r == READ_OK) {
+        // частота счётчика: сколько тиков в секунду
+        QueryPerformanceFrequency(&freq);
+        // засекаем только сортировки, чтение файла сделано до замера
+        QueryPerformanceCounter(&t0);
+        for (k = 0; k < rows; k++) {
+            if (method == 1)
+                insertion_sort(work + k);
+            else
+                merge_sort(work + k);
+        }
+        QueryPerformanceCounter(&t1);
+        // тики в миллисекунды на одну строку
+        *ms = (t1.QuadPart - t0.QuadPart) * 1000.0 / freq.QuadPart / rows;
+    }
+    for (k = 0; k < rows; k++)
+        while ((work + k)->Top != NULL)
+            stack_pop(work + k, &x);
+    free(work);
+    if (r == READ_NOMEM)
+        return BENCH_NOMEM;
+    if (r != READ_OK)
+        return BENCH_FILE;
+    return BENCH_OK;
+}
+
+int bench_size(int i)
+{
+    int n = BENCH_MIN;
+
+    while (i > 0) {
+        n = n + n / 6 + 1;
+        i--;
+    }
+    return n;
 }
 
 int bench_run(double *t_ins, double *t_merge)
 {
-    char *name = (char *)malloc(32 * sizeof(char));
-    int i, j, k, n, r, v, x;
+    char *name = (void *)malloc(32 * sizeof(char));
+    int i, k, n, rows, reps;
     int res = BENCH_OK;
-    Elem *src;
+    double t;
     FILE *f;
 
     if (name == NULL)
         return BENCH_NOMEM;
     srand((unsigned)time(NULL));
     _mkdir("tests");
-    for (k = 0; k < BENCH_KINDS && res == BENCH_OK; k++) {
-        for (i = 0; i < BENCH_COUNT && res == BENCH_OK; i++) {
-            n = BENCH_STEP * (i + 1);
-            sprintf(name, "tests/%s_%d.txt", k == 0 ? "random" : k == 1 ? "asc" : "desc", n);
-            // тестовый файл создаём, только если его ещё нет
-            f = fopen(name, "r");
-            if (f == NULL) {
-                f = fopen(name, "w");
-                if (f == NULL) {
-                    res = BENCH_FILE;
-                    continue;
-                }
-                for (j = 0; j < n; j++) {
-                    // случайные числа от -10000 до 10000, либо 0, 1, 2 ..., либо n, n - 1 ...
-                    if (k == 0)
-                        v = rand() % 20001 - 10000;
-                    else if (k == 1)
-                        v = j;
-                    else
-                        v = n - j;
-                    fprintf(f, "%d ", v);
-                }
-                fprintf(f, "\n");
-                fclose(f);
-                f = fopen(name, "r");
-            }
-            src = read_numbers(f, &r);
+    for (i = 0; i < BENCH_COUNT && res == BENCH_OK; i++) {
+        n = bench_size(i);
+        rows = BENCH_WORK / n;
+        if (rows < 1)
+            rows = 1;
+        sprintf(name, "tests/random_%d.txt", n);
+        // тестовый файл создаём, только если его ещё нет
+        f = fopen(name, "r");
+        if (f != NULL)
             fclose(f);
-            if (r == READ_NOMEM) {
-                res = BENCH_NOMEM;
-            } else if (r != READ_OK) {
-                res = BENCH_FILE;
-            } else {
-                *(t_ins + k * BENCH_COUNT + i) = measure(1, src);
-                *(t_merge + k * BENCH_COUNT + i) = measure(2, src);
-                if (*(t_ins + k * BENCH_COUNT + i) < 0 || *(t_merge + k * BENCH_COUNT + i) < 0)
-                    res = BENCH_NOMEM;
-            }
-            while (src != NULL)
-                src = stack_pop(src, &x);
+        else if (!make_test(name, n, rows))
+            res = BENCH_FILE;
+        // на малых n замер повторяется, берётся наименьшее время: в нём меньше всего
+        // помех от системы, которые только добавляют время
+        reps = 1;
+        if (n <= BENCH_REPEAT_N)
+            reps = BENCH_REPEAT;
+        for (k = 0; k < reps && res == BENCH_OK; k++) {
+            res = measure(1, name, rows, &t);
+            if (res == BENCH_OK && (k == 0 || t < *(t_ins + i)))
+                *(t_ins + i) = t;
+            if (res == BENCH_OK)
+                res = measure(2, name, rows, &t);
+            if (res == BENCH_OK && (k == 0 || t < *(t_merge + i)))
+                *(t_merge + i) = t;
         }
     }
     free(name);
     if (res != BENCH_OK)
         return res;
-    // результаты для графика, их читает plot.py
     f = fopen("results.csv", "w");
     if (f == NULL)
         return BENCH_CSV;
-    fprintf(f, "kind,n,insertion_ms,merge_ms\n");
-    for (k = 0; k < BENCH_KINDS; k++)
-        for (i = 0; i < BENCH_COUNT; i++)
-            fprintf(f, "%d,%d,%.3f,%.3f\n", k, BENCH_STEP * (i + 1),
-                    *(t_ins + k * BENCH_COUNT + i), *(t_merge + k * BENCH_COUNT + i));
+    fprintf(f, "n,insertion_ms,merge_ms\n");
+    for (i = 0; i < BENCH_COUNT; i++)
+        fprintf(f, "%d,%.4f,%.4f\n", bench_size(i), *(t_ins + i), *(t_merge + i));
     fclose(f);
     return BENCH_OK;
 }

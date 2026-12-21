@@ -1,24 +1,21 @@
-.PHONY: all clean
+.PHONY: all lab3
 
 all: lab3
 
 lab3: main.o stack.o sort.o io.o bench.o
 	gcc -o lab3.exe main.o stack.o sort.o io.o bench.o
 
-main.o: main.c stack.h sort.h io.h bench.h
-	gcc -O2 -c main.c
+main.o: main.c
+	gcc -c main.c -o main.o
 
-stack.o: stack.c stack.h
-	gcc -O2 -c stack.c
+stack.o: stack.c
+	gcc -c stack.c -o stack.o
 
-sort.o: sort.c sort.h
-	gcc -O2 -c sort.c
+sort.o: sort.c
+	gcc -c sort.c -o sort.o
 
-io.o: io.c io.h
-	gcc -O2 -c io.c
+io.o: io.c
+	gcc -c io.c -o io.o
 
-bench.o: bench.c bench.h
-	gcc -O2 -c bench.c
-
-clean:
-	rm -rf *.o *.exe data.txt results.csv graph.png tests
+bench.o: bench.c
+	gcc -c bench.c -o bench.o

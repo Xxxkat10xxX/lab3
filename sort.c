@@ -2,75 +2,75 @@
 #include "stack.h"
 #include "sort.h"
 
-Elem *insertion_sort(Elem *Top)
+void insertion_sort(Stack *s)
 {
     // отсортированная часть, максимум сверху
-    Elem *sorted = NULL;
+    Stack sorted;
     int x, y;
 
-    while (Top != NULL) {
-        Top = stack_pop(Top, &x);
-        while (sorted != NULL) {
-            sorted = stack_pop(sorted, &y);
+    sorted.Top = NULL;
+    while (s->Top != NULL) {
+        stack_pop(s, &x);
+        while (sorted.Top != NULL) {
+            stack_pop(&sorted, &y);
             // место для x найдено, y возвращаем обратно
             if (y <= x) {
-                sorted = stack_push(sorted, y);
+                stack_push(&sorted, y);
                 break;
             }
-            // y больше x, временно убираем его обратно в Top
-            Top = stack_push(Top, y);
+            // y больше x, временно убираем его обратно в s
+            stack_push(s, y);
         }
-        sorted = stack_push(sorted, x);
+        stack_push(&sorted, x);
     }
-    return sorted;
+    // s пуст, его вершиной становится отсортированная часть
+    s->Top = sorted.Top;
 }
 
-Elem *merge_sort(Elem *Top)
+void merge_sort(Stack *s)
     {
-    Elem *a = NULL;
-    Elem *b = NULL;
-    Elem *m = NULL;
+    Stack a, b, m;
     int x, y;
 
-    // 0 или 1 элемент уже отсортированы
-    if (Top == NULL || Top->link == NULL)
-        return Top;
+    if (s->Top == NULL || s->Top->link == NULL)
+        return;
+    a.Top = NULL;
+    b.Top = NULL;
+    m.Top = NULL;
     // делим через один: в a, потом в b
-    while (Top != NULL) {
-        Top = stack_pop(Top, &x);
-        a = stack_push(a, x);
-        if (Top != NULL) {
-            Top = stack_pop(Top, &x);
-            b = stack_push(b, x);
+    while (s->Top != NULL) {
+        stack_pop(s, &x);
+        stack_push(&a, x);
+        if (s->Top != NULL) {
+            stack_pop(s, &x);
+            stack_push(&b, x);
         }
     }
-    a = merge_sort(a);
-    b = merge_sort(b);
+    merge_sort(&a);
+    merge_sort(&b);
     // сначала снимаем обе вершины, потом сравниваем
-    while (a != NULL && b != NULL) {
-        a = stack_pop(a, &x);
-        b = stack_pop(b, &y);
-        // больший в m, меньший обратно на свой стек
+    while (a.Top != NULL && b.Top != NULL) {
+        stack_pop(&a, &x);
+        stack_pop(&b, &y);
         if (x >= y) {
-            m = stack_push(m, x);
-            b = stack_push(b, y);
+            stack_push(&m, x);
+            stack_push(&b, y);
         } else {
-            m = stack_push(m, y);
-            a = stack_push(a, x);
+            stack_push(&m, y);
+            stack_push(&a, x);
         }
     }
-    while (a != NULL) {
-        a = stack_pop(a, &x);
-        m = stack_push(m, x);
+    while (a.Top != NULL) {
+        stack_pop(&a, &x);
+        stack_push(&m, x);
     }
-    while (b != NULL) {
-        b = stack_pop(b, &x);
-        m = stack_push(m, x);
+    while (b.Top != NULL) {
+        stack_pop(&b, &x);
+        stack_push(&m, x);
     }
-    // в m минимум сверху, перекладываем, чтобы сверху был максимум
-    while (m != NULL) {
-        m = stack_pop(m, &x);
-        Top = stack_push(Top, x);
+    // в m минимум сверху, перекладываем в s, чтобы сверху был максимум
+    while (m.Top != NULL) {
+        stack_pop(&m, &x);
+        stack_push(s, x);
     }
-    return Top;
 }
