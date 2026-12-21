@@ -139,8 +139,8 @@ int run_once(void)
 
 void run_bench(void)
 {
-    double *t_ins = (void *)malloc(BENCH_COUNT * sizeof(double));
-    double *t_merge = (void *)malloc(BENCH_COUNT * sizeof(double));
+    double *t_ins = (double *)malloc(BENCH_COUNT * sizeof(double));
+    double *t_merge = (double *)malloc(BENCH_COUNT * sizeof(double));
     int i;
     int r = BENCH_NOMEM;
 

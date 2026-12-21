@@ -5,7 +5,7 @@
 
 int stack_push(Stack *s, int val)
 {
-    Elem *p = (void *)malloc(sizeof(Elem));
+    Elem *p = (Elem *)malloc(sizeof(Elem));
 
     if (p == NULL)
         return 0;
@@ -37,7 +37,7 @@ char *stack_print(Stack *s)
     int len, v;
 
     if (s->Top == NULL) {
-        str = (void *)malloc(sizeof(char));
+        str = (char *)malloc(sizeof(char));
         if (str != NULL)
             *str = '\0';
         return str;
@@ -54,7 +54,7 @@ char *stack_print(Stack *s)
         len++;
         v = v / 10;
     }
-    t = (void *)realloc(str, (strlen(str) + len + 3) * sizeof(char));
+    t = (char *)realloc(str, (strlen(str) + len + 3) * sizeof(char));
     if (t == NULL) {
         free(str);
         return NULL;
@@ -63,3 +63,6 @@ char *stack_print(Stack *s)
     return t;
 }
 
+int cmp(Stack *s1, Stack *s2) {
+    while
+}

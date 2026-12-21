@@ -37,7 +37,7 @@ int measure(int method, char *name, int rows, double *ms)
 
     if (f == NULL)
         return BENCH_FILE;
-    work = (void *)malloc(rows * sizeof(Stack));
+    work = (Stack *)malloc(rows * sizeof(Stack));
     if (work == NULL) {
         fclose(f);
         return BENCH_NOMEM;
@@ -87,7 +87,7 @@ int bench_size(int i)
 
 int bench_run(double *t_ins, double *t_merge)
 {
-    char *name = (void *)malloc(32 * sizeof(char));
+    char *name = (char *)malloc(32 * sizeof(char));
     int i, k, n, rows, reps;
     int res = BENCH_OK;
     double t;
