@@ -63,6 +63,3 @@ char *stack_print(Stack *s)
     return t;
 }
 
-int cmp(Stack *s1, Stack *s2) {
-    while
-}
