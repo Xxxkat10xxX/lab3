@@ -6,7 +6,7 @@
 #include "stack.h"
 #include "sort.h"
 #include "io.h"
-#include "bench.h"
+#include "benchmark.h"
 
 // создаёт тестовый файл: rows строк по n случайных чисел от -10000 до 10000
 int make_test(char *name, int n, int rows)
@@ -26,7 +26,7 @@ int make_test(char *name, int n, int rows)
 }
 
 // открывает файл, читает все его строки в стеки и сортирует их одним замером
-// время одной сортировки в мс пишет в *ms, возвращает код BENCH_*
+// время одной сортировки в мс пишет в *ms, возвращает код BENCHMARK_*
 int measure(int method, char *name, int rows, double *ms)
 {
     Stack *work;
@@ -36,11 +36,11 @@ int measure(int method, char *name, int rows, double *ms)
     int r = READ_OK;
 
     if (f == NULL)
-        return BENCH_FILE;
+        return BENCHMARK_FILE;
     work = (Stack *)malloc(rows * sizeof(Stack));
     if (work == NULL) {
         fclose(f);
-        return BENCH_NOMEM;
+        return BENCHMARK_NOMEM;
     }
     for (k = 0; k < rows; k++)
         (work + k)->Top = NULL;
@@ -68,15 +68,15 @@ int measure(int method, char *name, int rows, double *ms)
             stack_pop(work + k, &x);
     free(work);
     if (r == READ_NOMEM)
-        return BENCH_NOMEM;
+        return BENCHMARK_NOMEM;
     if (r != READ_OK)
-        return BENCH_FILE;
-    return BENCH_OK;
+        return BENCHMARK_FILE;
+    return BENCHMARK_OK;
 }
 
-int bench_size(int i)
+int benchmark_size(int i)
 {
-    int n = BENCH_MIN;
+    int n = BENCHMARK_MIN;
 
     while (i > 0) {
         n = n + n / 6 + 1;
@@ -85,21 +85,28 @@ int bench_size(int i)
     return n;
 }
 
-int bench_run(double *t_ins, double *t_merge)
+int benchmark_run(double *t_ins, double *t_merge)
 {
     char *name = (char *)malloc(32 * sizeof(char));
-    int i, k, n, rows, reps;
-    int res = BENCH_OK;
-    double t;
+    int i, k, n, rows;
+    int res = BENCHMARK_OK;
+    double a, b;
     FILE *f;
+    FILE *csv;
 
     if (name == NULL)
-        return BENCH_NOMEM;
+        return BENCHMARK_NOMEM;
+    csv = fopen("results.csv", "w");
+    if (csv == NULL) {
+        free(name);
+        return BENCHMARK_CSV;
+    }
+    fprintf(csv, "n,insertion_ms,merge_ms\n");
     srand((unsigned)time(NULL));
     _mkdir("tests");
-    for (i = 0; i < BENCH_COUNT && res == BENCH_OK; i++) {
-        n = bench_size(i);
-        rows = BENCH_WORK / n;
+    for (i = 0; i < BENCHMARK_COUNT && res == BENCHMARK_OK; i++) {
+        n = benchmark_size(i);
+        rows = BENCHMARK_WORK / n;
         if (rows < 1)
             rows = 1;
         sprintf(name, "tests/random_%d.txt", n);
@@ -108,31 +115,23 @@ int bench_run(double *t_ins, double *t_merge)
         if (f != NULL)
             fclose(f);
         else if (!make_test(name, n, rows))
-            res = BENCH_FILE;
-        // на малых n замер повторяется, берётся наименьшее время: в нём меньше всего
-        // помех от системы, которые только добавляют время
-        reps = 1;
-        if (n <= BENCH_REPEAT_N)
-            reps = BENCH_REPEAT;
-        for (k = 0; k < reps && res == BENCH_OK; k++) {
-            res = measure(1, name, rows, &t);
-            if (res == BENCH_OK && (k == 0 || t < *(t_ins + i)))
-                *(t_ins + i) = t;
-            if (res == BENCH_OK)
-                res = measure(2, name, rows, &t);
-            if (res == BENCH_OK && (k == 0 || t < *(t_merge + i)))
-                *(t_merge + i) = t;
+            res = BENCHMARK_FILE;
+        // замер повторяется BENCHMARK_REPEAT раз, каждый повтор идёт в results.csv
+        // отдельной строкой, а в t_ins и t_merge копится среднее для таблицы
+        *(t_ins + i) = 0;
+        *(t_merge + i) = 0;
+        for (k = 0; k < BENCHMARK_REPEAT && res == BENCHMARK_OK; k++) {
+            res = measure(1, name, rows, &a);
+            if (res == BENCHMARK_OK)
+                res = measure(2, name, rows, &b);
+            if (res == BENCHMARK_OK) {
+                fprintf(csv, "%d,%.6f,%.6f\n", n, a, b);
+                *(t_ins + i) += a / BENCHMARK_REPEAT;
+                *(t_merge + i) += b / BENCHMARK_REPEAT;
+            }
         }
     }
     free(name);
-    if (res != BENCH_OK)
-        return res;
-    f = fopen("results.csv", "w");
-    if (f == NULL)
-        return BENCH_CSV;
-    fprintf(f, "n,insertion_ms,merge_ms\n");
-    for (i = 0; i < BENCH_COUNT; i++)
-        fprintf(f, "%d,%.4f,%.4f\n", bench_size(i), *(t_ins + i), *(t_merge + i));
-    fclose(f);
-    return BENCH_OK;
+    fclose(csv);
+    return res;
 }

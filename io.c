@@ -18,11 +18,10 @@
 
     st->Top = NULL;
     while (1) {
-        // символы кончились или пришёл 0x1A: так консоль передаёт ctrl+z посреди
         // строки, перевода строки после него нет, поэтому строка тоже кончилась
         if (fscanf(in, "%c", &c) != 1 || c == 0x1A) {
             if (_isatty(_fileno(in)))
-                r = READ_INVALID; // в консоли строка оборвалась на ctrl+z
+                r = READ_INVALID;
             else if (r == READ_OK && len == 0 && st->Top == NULL)
                 r = READ_END;     // во входном файле строк больше нет
             c = '\n';

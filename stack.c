@@ -62,7 +62,3 @@ char *stack_print(Stack *s)
     sprintf(t + strlen(t), "%d ", s->Top->val); 
     return t;
 }
-
-int cmp(Stack *s1, Stack *s2) {
-    while
-}

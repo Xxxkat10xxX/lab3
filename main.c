@@ -4,12 +4,12 @@
 #include "stack.h"
 #include "sort.h"
 #include "io.h"
-#include "bench.h"
+#include "benchmark.h"
 
 void show_file(char *filename);
 int ask_int(char *prompt, int lo, int hi, int *val);
 int run_once(void);
-void run_bench(void);
+void run_benchmark(void);
 
 int main(int argc, char **argv)
 {
@@ -18,10 +18,10 @@ int main(int argc, char **argv)
     setup_console();
     if (argc == 3 && strcmp(*(argv + 1), "--file") == 0)
         show_file(*(argv + 2));
-    else if (argc == 2 && strcmp(*(argv + 1), "--bench") == 0)
-        run_bench();
+    else if (argc == 2 && strcmp(*(argv + 1), "--benchmark") == 0)
+        run_benchmark();
     else if (argc > 1)
-        printf("Использование: lab3, lab3 --file <файл> или lab3 --bench\n");
+        printf("Использование: lab3, lab3 --file <файл> или lab3 --benchmark\n");
     else
         while (again && run_once())
             if (!ask_int("\nПовторить? (1 - да, 0 - нет): ", 0, 1, &again))
@@ -81,6 +81,7 @@ int ask_int(char *prompt, int lo, int hi, int *val)
             stack_pop(&t, val);
             // число должно быть одно и в диапазоне
             if (t.Top == NULL && *val >= lo && *val <= hi)
+
                 return 1;
             while (t.Top != NULL)
                 stack_pop(&t, &x);
@@ -137,27 +138,27 @@ int run_once(void)
     return 1;
 }
 
-void run_bench(void)
+void run_benchmark(void)
 {
-    double *t_ins = (double *)malloc(BENCH_COUNT * sizeof(double));
-    double *t_merge = (double *)malloc(BENCH_COUNT * sizeof(double));
+    double *t_ins = (double *)malloc(BENCHMARK_COUNT * sizeof(double));
+    double *t_merge = (double *)malloc(BENCHMARK_COUNT * sizeof(double));
     int i;
-    int r = BENCH_NOMEM;
+    int r = BENCHMARK_NOMEM;
 
     if (t_ins != NULL && t_merge != NULL) {
         printf("Идёт замер на случайных рядах, это может занять около минуты\n");
-        r = bench_run(t_ins, t_merge);
+        r = benchmark_run(t_ins, t_merge);
     }
-    if (r == BENCH_NOMEM)
+    if (r == BENCHMARK_NOMEM)
         printf("Ошибка: недостаточно памяти\n");
-    if (r == BENCH_FILE)
+    if (r == BENCHMARK_FILE)
         printf("Ошибка: не удалось создать или прочитать тестовый файл в папке tests\n");
-    if (r == BENCH_CSV)
+    if (r == BENCHMARK_CSV)
         printf("Ошибка: не удалось записать файл results.csv\n");
-    if (r == BENCH_OK) {
+    if (r == BENCHMARK_OK) {
         printf("\n         n   прямое включение, мс         слияние, мс\n");
-        for (i = 0; i < BENCH_COUNT; i++)
-            printf("%10d %22.4f %19.4f\n", bench_size(i), *(t_ins + i), *(t_merge + i));
+        for (i = 0; i < BENCHMARK_COUNT; i++)
+            printf("%10d %22.4f %19.4f\n", benchmark_size(i), *(t_ins + i), *(t_merge + i));
         system("py plot.py");
     }
     free(t_ins);

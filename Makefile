@@ -2,8 +2,8 @@
 
 all: lab3
 
-lab3: main.o stack.o sort.o io.o bench.o
-	gcc -o lab3.exe main.o stack.o sort.o io.o bench.o
+lab3: main.o stack.o sort.o io.o benchmark.o
+	gcc -o lab3.exe main.o stack.o sort.o io.o benchmark.o
 
 main.o: main.c
 	gcc -c main.c -o main.o
@@ -17,5 +17,5 @@ sort.o: sort.c
 io.o: io.c
 	gcc -c io.c -o io.o
 
-bench.o: bench.c
-	gcc -c bench.c -o bench.o
+benchmark.o: benchmark.c
+	gcc -c benchmark.c -o benchmark.o
