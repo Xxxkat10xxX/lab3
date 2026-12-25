@@ -163,4 +163,6 @@ void run_benchmark(void)
     }
     free(t_ins);
     free(t_merge);
+
+
 }
